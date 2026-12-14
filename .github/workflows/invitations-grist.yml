@@ -1,0 +1,53 @@
+name: "Invitations Grist : membres depuis la table Accès"
+# Programme et mode d'emploi : dossier invitations/ (README.md).
+
+on:
+  schedule:
+    # Toutes les 30 minutes, du lundi au vendredi, de 7 h à 20 h, heure de Paris en hiver
+    # (GitHub compte en UTC ; en été, de 8 h à 21 h). Les passages peuvent avoir quelques minutes de retard.
+    - cron: "13,43 6-18 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      simulation:
+        description: "Simulation seulement : compter les personnes à inviter, sans rien envoyer"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# Un seul passage à la fois : deux passages simultanés pourraient inviter deux fois la même personne.
+concurrency:
+  group: invitations-grist
+  cancel-in-progress: false
+
+jobs:
+  inviter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: write   # seulement pour la dernière étape (garder la tâche active)
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Inviter les personnes de la table Accès qui ne sont pas encore membres
+        env:
+          GRIST_API_KEY: ${{ secrets.GRIST_API_KEY }}
+          GRIST_DOC_ID: 9EvcSpXcEeZypDsknPP6Wc
+          # Envoi seulement si la variable ENVOI_INVITATIONS vaut « oui » (et, en lancement manuel, si la case
+          # Simulation est décochée). Sans cette variable, chaque passage est une simple simulation.
+          ENVOI_INVITATIONS: ${{ (github.event_name == 'schedule' || inputs.simulation == false) && vars.ENVOI_INVITATIONS || 'non' }}
+          MAX_INVITATIONS: ${{ vars.MAX_INVITATIONS }}
+          SEUIL_ALERTE: ${{ vars.SEUIL_ALERTE }}
+          DOMAINES_AUTORISES: ${{ vars.DOMAINES_AUTORISES }}
+        run: python3 invitations/sync_membres_grist.py
+
+      # Dans un dépôt public, GitHub désactive les tâches planifiées après 60 jours sans activité du dépôt.
+      # Cette étape signale la tâche comme active à chaque passage (sans commit). Sans effet sur les invitations.
+      - name: Garder la tâche planifiée active
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/invitations-grist.yml/enable"
