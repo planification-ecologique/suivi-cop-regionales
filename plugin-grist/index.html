@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Suivi des COP : chargeur du tableau de bord (widget Grist)</title>
+<!-- Chargeur générique : ne contient ni données ni contenu du site. Il lit, dans le document Grist qui l'affiche,
+     la table Site_bilan (site compressé) et l'affiche dans un cadre. Sans accès au document Grist, il n'affiche rien. -->
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<style>
+html,body{margin:0;height:100%;background:#fff}
+#cadre-site{display:block;border:0;width:100%;height:100%}
+#msg{padding:16px;font:14px/1.45 Marianne,Arial,sans-serif;color:#3a3a3a}
+</style>
+</head><body>
+<div id="msg">Chargement du tableau de bord « Suivi des COP »…</div>
+<script>
+// Onglet de test « Bilan » : site « Suivi des COP » (tableau de bord, version de travail), mis à jour le 02/12/2026.
+// Le site complet (un seul fichier HTML, données comprises) est stocké compressé (gzip + base64) dans la table Site_bilan,
+// en morceaux triés par Ordre ; il est affiché dans un cadre. Ses données sont figées à la date indiquée dans son bandeau.
+grist.ready({ requiredAccess: 'full' });
+// widget d'une page région : la région est donnée dans l'adresse du widget (?region=…) ; le site la lit pour limiter son menu
+try { const r = new URLSearchParams(location.search).get('region'); if (r) window.SUIVI_COP_REGION = r; } catch (e) {}
+// table qui contient le site (paramètre ?site=…, par défaut Site_bilan) : permet une version différente pour un widget
+let TABLE_SITE = 'Site_bilan';
+try { const t = new URLSearchParams(location.search).get('site'); if (t && /^Site_bilan\w*$/.test(t)) TABLE_SITE = t; } catch (e) {}
+async function charger() {
+  const t = await grist.docApi.fetchTable(TABLE_SITE);
+  const ordre = t.id.map((_, i) => i).sort((a, b) => t.Ordre[a] - t.Ordre[b]);
+  const b64 = ordre.map(i => t.Contenu[i] || '').join('');
+  const octets = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const html = await new Response(new Blob([octets]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  const cadre = document.createElement('iframe');
+  cadre.id = 'cadre-site';
+  cadre.title = 'Suivi des COP : tableau de bord (version de travail)';
+  cadre.src = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+  document.getElementById('msg').replaceWith(cadre);
+}
+charger().catch(err => {
+  const m = String(err && err.message || err);
+  // personne sans droit de lecture sur les tables du tableau de bord : message neutre plutôt que le détail technique
+  document.getElementById('msg').textContent = /access|acc[eè]s|permission|denied|blocked|refus|droit/i.test(m)
+    ? "Ce tableau de bord n'est pas accessible avec vos droits actuels."
+    : "Le tableau de bord n'a pas pu être chargé (" + m + ").";
+});
+</script>
+</body></html>

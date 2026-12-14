@@ -1,14 +1,11 @@
 # suivi-cop-regionales
 
-## Chargeur du widget « Suivi des COP » (`index.html`)
+Outils du Grist « Suivi des COP » (SGPE).
 
-Page affichée par les widgets personnalisés « Bilan » des Grist « Suivi des COP » (pastilles 📈 Bilan des pages régions
-et du national). Elle ne contient ni données ni contenu du site : elle lit, dans le document Grist qui l'affiche, une table
-`Site_bilan…` (site compressé en gzip + base64, en morceaux triés par `Ordre`) et l'affiche dans un cadre.
-Sans accès au document Grist, elle n'affiche rien.
+| Dossier | Contenu |
+|---|---|
+| [`plugin-grist/`](plugin-grist/) | **Plugin Grist** : la page qu'affichent les widgets « Bilan » et « Fiches en Word » du Grist. Publiée par GitHub Pages |
+| [`invitations/`](invitations/) | **Invitations** : tâche planifiée qui inscrit comme membres du Grist les personnes ajoutées dans la table Accès |
+| `.github/workflows/` | Tâches GitHub Actions. GitHub exige qu'elles soient dans ce dossier, à la racine du dépôt |
 
-Paramètres de l'adresse :
-- `?region=<Région>` : présélectionne la région et limite le menu à cette région et au National ;
-- `?site=<table>` : table qui contient le site (`Site_bilan…`, par défaut `Site_bilan`).
-
-Doit être publiée par GitHub Pages, en accès public : les personnes qui ouvrent le Grist chargent cette page.
+Ce dépôt est **public**. Il ne doit contenir ni données, ni adresse e-mail, ni clé. La clé API Grist est rangée dans un secret GitHub (Settings → Secrets and variables → Actions), jamais dans un fichier.
