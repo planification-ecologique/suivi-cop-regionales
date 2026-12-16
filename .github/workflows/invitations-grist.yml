@@ -27,7 +27,6 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      actions: write   # seulement pour la dernière étape (garder la tâche active)
     steps:
       - uses: actions/checkout@v4
 
@@ -43,11 +42,3 @@ jobs:
           DOMAINES_AUTORISES: ${{ vars.DOMAINES_AUTORISES }}
         run: python3 invitations/sync_membres_grist.py
 
-      # Dans un dépôt public, GitHub désactive les tâches planifiées après 60 jours sans activité du dépôt.
-      # Cette étape signale la tâche comme active à chaque passage (sans commit). Sans effet sur les invitations.
-      - name: Garder la tâche planifiée active
-        if: always()
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api --method PUT "repos/${{ github.repository }}/actions/workflows/invitations-grist.yml/enable"
